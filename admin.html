@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Admin ESP</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;font:15px/1.6 system-ui,-apple-system,sans-serif;color:#17213a;background:radial-gradient(circle at 20% 0,#1d3163,#0b1530 60%);padding:24px 14px}
+main{max-width:420px;margin:auto}.logo{text-align:center;color:#e8c56b;margin:14px 0 22px}.logo svg{width:66px;height:66px}h1{margin:8px 0 0;font-size:24px;letter-spacing:.5px}.logo p{margin:2px 0;color:#c3cbe0;font-size:13px}
+.card{background:#fff;border-radius:18px;padding:22px;box-shadow:0 18px 40px #0006;margin-bottom:14px}h2{margin:0 0 12px;font-size:17px}
+label{display:block;font-size:13px;color:#5d6578;margin:8px 0 4px}input,textarea{width:100%;padding:13px;border:1px solid #cdd2de;border-radius:10px;font:16px system-ui}textarea{min-height:130px;font-family:monospace}
+button,.btn{display:block;width:100%;margin-top:12px;padding:14px;border:0;border-radius:10px;background:linear-gradient(135deg,#f1d488,#d9b04c);color:#0f1d3d;font:700 16px system-ui;text-align:center;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.6}.alt{background:#0f1d3d;color:#e8c56b}.msg{min-height:1.4em;margin:8px 0 0;font-size:13px;color:#a32d2d}ol{padding-left:20px;margin:0}.m{color:#5d6578;font-size:13px}[hidden]{display:none}footer{text-align:center;color:#8d98b8;font-size:12px}</style></head><body><main><div class="logo"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 30 32 10l24 20"/><path d="M14 27v27h36V27"/><path d="M26 54V39h12v15"/></svg><h1>ESP East Coast</h1><p>Carian Hartanah · Portal Agen</p></div><div class="card"><h2>Admin: sediakan fail muat turun</h2><p class="m">Buka di PC anda. Semua proses berlaku dalam browser, tiada apa dihantar ke mana-mana.</p>
+<label for="apk">1. Pilih Carian_ESP.apk</label><input id="apk" type="file" accept=".apk">
+<label for="kod">2. Kod agen (satu baris satu kod, boleh tambah nama selepas kod)</label><textarea id="kod" placeholder="Tekan Jana kod"></textarea><button type="button" class="alt" id="jana">Jana kod baharu</button>
+<button type="button" id="buat">3. Hasilkan data.bin</button><p class="msg" id="msg" role="alert"></p><p class="m">Simpan senarai kod ni di tempat selamat. Jangan upload ke GitHub.</p></div><footer>Untuk kegunaan agen ESP sahaja</footer></main><script>
+const $=i=>document.getElementById(i),enc=new TextEncoder(),ITER=600000;
+const norm=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
+async function kunci(kod,salt){const b=await crypto.subtle.importKey('raw',enc.encode(norm(kod)),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:ITER,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+const b64=u=>btoa(String.fromCharCode(...u)),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+$('jana').onclick=()=>{const c=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>A[x%A.length]);const k=[0,4,8].map(i=>c.slice(i,i+4).join('')).join('-');$('kod').value=($('kod').value.trim()+'\n'+k).trim()};
+$('buat').onclick=async()=>{const f=$('apk').files[0],kod=$('kod').value.split('\n').map(l=>l.trim().split(/\s+/)[0]).filter(Boolean),say=t=>$('msg').textContent=t;
+  if(!f)return say('Pilih fail APK dahulu.');if(!kod.length||kod.some(k=>norm(k).length<12))return say('Setiap kod mesti sekurang-kurangnya 12 huruf/nombor. Guna Jana kod.');
+  $('buat').disabled=true;say('Sedang mengunci...');
+  const rnd=n=>crypto.getRandomValues(new Uint8Array(n)),salt=rnd(16),induk=rnd(32),iv=rnd(12),agen=[];
+  for(const k of kod){const i=rnd(12);agen.push({iv:b64(i),kunci:b64(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:i},await kunci(k,salt),induk)))})}
+  const m=await crypto.subtle.importKey('raw',induk,'AES-GCM',false,['encrypt']),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},m,await f.arrayBuffer());
+  const h=enc.encode(JSON.stringify({salt:b64(salt),iv:b64(iv),tarikh:new Date().toLocaleDateString('en-GB'),agen})),n=new Uint8Array(4);new DataView(n.buffer).setUint32(0,h.length);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([n,h,c]));a.download='data.bin';a.click();
+  say('Siap: data.bin untuk '+kod.length+' kod.');$('buat').disabled=false};
+</script></body></html>
